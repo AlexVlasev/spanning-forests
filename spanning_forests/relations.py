@@ -14,7 +14,15 @@ from typing import Any, cast
 import numpy as np
 import sympy as sym
 
-from spanning_forests.aliases import Equation, IntArray, Marked, Pattern, Point, Shape, Product
+from spanning_forests.aliases import (
+    Equation,
+    IntArray,
+    MarkedVertices,
+    LabelPattern,
+    Point,
+    RelationShape,
+    LabelProduct,
+)
 from spanning_forests.graph import MAX_PARTS, Graph, check_pattern
 from spanning_forests.linear.equations import expansion_equations
 from spanning_forests.linear.evaluation import EVALUATION_PRIMES, evaluate_all_numpy, random_points
@@ -27,7 +35,7 @@ PRIME = EVALUATION_PRIMES[0]
 
 RelationCounts = namedtuple('RelationCounts', 'products dimension inherited new')
 
-type Relation = dict[Product, int]
+type Relation = dict[LabelProduct, int]
 
 
 class Marking:
@@ -37,19 +45,25 @@ class Marking:
     extra_points more random points than unknowns, from the given seed.
     """
 
-    def __init__(self, graph: Graph, marked: Marked, extra_points: int = 10, seed: int = 0) -> None:
+    def __init__(
+        self,
+        graph: Graph,
+        marked: MarkedVertices,
+        extra_points: int = 10,
+        seed: int = 0,
+    ) -> None:
         self.graph = graph
         self.marked = marked
         self.extra_points = extra_points
         self.seed = seed
 
-    def products(self, shapes: Sequence[Shape]) -> list[Product]:
+    def products(self, shapes: Sequence[RelationShape]) -> list[LabelProduct]:
         """
         Every distinct product with one of the shapes, as a tuple of patterns.
         Shapes may be mixed, with the same number of factors and total parts.
         """
         shapes = sorted({tuple(sorted(shape)) for shape in shapes})
-        _check_shapes(shapes)
+        _validate_shapes(shapes)
 
         products = []
         for shape in shapes:
@@ -62,7 +76,7 @@ class Marking:
             products += [sum(choice, ()) for choice in itertools.product(*choices)]
         return products
 
-    def relation_dimension(self, shapes: Sequence[Shape]) -> int:
+    def relation_dimension(self, shapes: Sequence[RelationShape]) -> int:
         """
         The dimension of the space of relations on the graph between all
         products with the given shapes, modulo a prime.
@@ -75,7 +89,7 @@ class Marking:
         _, pivots = self._echelon_form(products)
         return len(products) - len(pivots)
 
-    def relation_counts(self, shapes: Sequence[Shape]) -> RelationCounts:
+    def relation_counts(self, shapes: Sequence[RelationShape]) -> RelationCounts:
         """
         The RelationCounts of a space of relations on the graph: how many of its
         dimensions are inherited from fewer factors and how many are new. The
@@ -99,7 +113,7 @@ class Marking:
         new = len(all_pivots) - len(inherited_pivots)
         return RelationCounts(len(products), len(kernel), len(kernel) - new, new)
 
-    def find_relations(self, shapes: Sequence[Shape]) -> list[Relation]:
+    def find_relations(self, shapes: Sequence[RelationShape]) -> list[Relation]:
         """
         A basis of the relations on the graph between all products with the given
         shapes, each a dict from products to coprime integer coefficients.
@@ -123,7 +137,10 @@ class Marking:
         return [_primitive(relations[symbol]) for symbol in ordered]
 
     def expand_product(
-        self, lhs: Sequence[Pattern], shapes: Sequence[Shape], verify: bool = False
+        self,
+        lhs: Sequence[LabelPattern],
+        shapes: Sequence[RelationShape],
+        verify: bool = False,
     ) -> Solution | None:
         """
         Finds the family of identities
@@ -136,7 +153,10 @@ class Marking:
         lhs = tuple(lhs)
         for pattern in lhs:
             check_pattern(pattern, len(self.marked))
-        _check_shapes([tuple(len(set(pattern)) for pattern in lhs), *shapes])
+
+        lhs_shape = tuple(len(set(pattern)) for pattern in lhs)
+        _validate_shapes([lhs_shape, *shapes])
+
         products = self.products(shapes)
         logger.info(f'Solving for {len(products)} unknowns')
         if not products:
@@ -180,10 +200,10 @@ class Marking:
                 return False
         return True
 
-    def _points(self, products: list[Product]) -> list[Point]:
+    def _points(self, products: list[LabelProduct]) -> list[Point]:
         return random_points(len(products) + self.extra_points, self.graph.num_edges, self.seed)
 
-    def _kernel(self, products: list[Product]) -> IntArray:
+    def _kernel(self, products: list[LabelProduct]) -> IntArray:
         """A basis modulo PRIME of the relations between the products, one row per relation."""
         if not products:
             return np.zeros((0, 0), dtype=np.int64)
@@ -196,11 +216,11 @@ class Marking:
         kernel[:, list(pivots)] = -reduced[:, free].T % PRIME
         return kernel
 
-    def _echelon_form(self, products: list[Product]) -> tuple[IntArray, tuple[int, ...]]:
+    def _echelon_form(self, products: list[LabelProduct]) -> tuple[IntArray, tuple[int, ...]]:
         """The reduced rows and pivots modulo PRIME of the products at random points."""
         return reduced_row_echelon(self._product_matrix(products, self._points(products)), PRIME)
 
-    def _inherited(self, factors: int, total: int, index: dict[Product, int]) -> IntArray:
+    def _inherited(self, factors: int, total: int, index: dict[LabelProduct, int]) -> IntArray:
         """
         The relations with one factor fewer times a forest polynomial, as one
         row per relation and polynomial in the coordinates of index.
@@ -222,7 +242,7 @@ class Marking:
         return np.vstack(relation_rows)
 
     def _exact_equations(
-        self, products: list[Product], points: list[Point], lhs: Product | None = None
+        self, products: list[LabelProduct], points: list[Point], lhs: LabelProduct | None = None
     ) -> list[Equation]:
         """
         The (row, constant) equations, with exact values of the products at each
@@ -244,7 +264,7 @@ class Marking:
             for point in range(len(points))
         ]
 
-    def _product_matrix(self, products: list[Product], points: list[Point]) -> IntArray:
+    def _product_matrix(self, products: list[LabelProduct], points: list[Point]) -> IntArray:
         """The (points, products) array of the values of the products modulo PRIME."""
         patterns = _patterns(products)
         index = {pattern: i for i, pattern in enumerate(patterns)}
@@ -268,7 +288,7 @@ class Marking:
         return matrix.T
 
 
-def all_shapes(num_marked: int, factors: int, total: int) -> list[Shape]:
+def all_shapes(num_marked: int, factors: int, total: int) -> list[RelationShape]:
     """
     Every shape with this many factors and total number of parts, for
     num_marked vertices, within the MAX_PARTS parts that patterns can label.
@@ -287,7 +307,7 @@ def format_relation(relation: Relation) -> str:
     return '\n'.join(lines)
 
 
-def _check_shapes(shapes: Iterable[Shape]) -> None:
+def _validate_shapes(shapes: Iterable[RelationShape]) -> None:
     if len({(len(shape), sum(shape)) for shape in shapes}) > 1:
         raise ValueError('every shape needs the same number of factors and total number of parts')
 
@@ -296,7 +316,7 @@ def _part_counts(num_marked: int) -> range:
     return range(1, min(num_marked, MAX_PARTS) + 1)
 
 
-def _with_factor(product: Product, pattern: Pattern) -> Product:
+def _with_factor(product: LabelProduct, pattern: LabelPattern) -> LabelProduct:
     """A product with one more factor, sorted as in Marking.products."""
     return tuple(sorted((*product, pattern), key=lambda factor: (len(set(factor)), factor)))
 
@@ -307,7 +327,7 @@ def _affine_parts(coefficient: sym.Expr) -> dict[Any, Fraction]:
     return {symbol: Fraction(int(value.p), int(value.q)) for symbol, value in parts.items()}
 
 
-def _primitive(relation: dict[Product, Any]) -> Relation:
+def _primitive(relation: dict[LabelProduct, Any]) -> Relation:
     """A relation rescaled to coprime integer coefficients, with the first positive."""
     denominator = math.lcm(*(coefficient.q for coefficient in relation.values()))
     integers = {
@@ -319,5 +339,5 @@ def _primitive(relation: dict[Product, Any]) -> Relation:
     return {product: coefficient // divisor for product, coefficient in integers.items()}
 
 
-def _patterns(products: Iterable[Product]) -> list[Pattern]:
+def _patterns(products: Iterable[LabelProduct]) -> list[LabelPattern]:
     return sorted(set(itertools.chain.from_iterable(products)))

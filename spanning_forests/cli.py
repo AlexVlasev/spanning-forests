@@ -17,7 +17,7 @@ import argparse
 import logging
 from time import time
 
-from spanning_forests.aliases import AdjacencyMatrix, Marked, Shape, Product
+from spanning_forests.aliases import AdjacencyMatrix, MarkedVertices, RelationShape, LabelProduct
 from spanning_forests.graph import Graph, complete_graph
 from spanning_forests.identities import IdentitySolver
 from spanning_forests.relations import Marking, format_relation
@@ -48,14 +48,14 @@ def parse_vertices(spec: str) -> list[int]:
         raise argparse.ArgumentTypeError(f'expected vertices like 0,1,2, got {spec!r}')
 
 
-def parse_shape(spec: str) -> Shape:
+def parse_shape(spec: str) -> RelationShape:
     try:
         return tuple(int(parts) for parts in spec.split(','))
     except ValueError:
         raise argparse.ArgumentTypeError(f'expected numbers of parts like 2,3, got {spec!r}')
 
 
-def parse_product(spec: str) -> Product:
+def parse_product(spec: str) -> LabelProduct:
     return tuple(spec.split(','))
 
 
@@ -75,7 +75,7 @@ def print_relations(marking: Marking, args: argparse.Namespace) -> None:
             print(f'\nRelation {i}:\n{format_relation(relation)}')
 
 
-def print_sweep(marked: Marked, shapes: list[Shape], largest: int) -> None:
+def print_sweep(marked: MarkedVertices, shapes: list[RelationShape], largest: int) -> None:
     """The counts on each complete graph that contains the marked vertices, up to K_largest."""
     print(f'{"Graph":<6}{"Products":>10}{"Dimension":>11}{"Inherited":>11}{"New":>7}')
     for n in range(max(marked) + 1, largest + 1):

@@ -27,7 +27,10 @@ type SparseEquation = tuple[tuple[tuple[int, int], ...], int]
 
 
 def exact_equations(
-    problem: 'Problem', num_edges: int, chunk_edges: int = 8, use_numpy: bool = True
+    problem: 'Problem',
+    num_edges: int,
+    chunk_edges: int = 8,
+    use_numpy: bool = True,
 ) -> set[Equation]:
     """
     The linear system for the unknowns c(P_i, Q_j) of a Problem, as distinct
@@ -132,7 +135,8 @@ def _expand_product(factors: list[KeyArrays], block_size: int) -> KeyArrays:
 
 
 def _chunk_equations(
-    buckets: list[tuple[Buckets, Buckets]], part_pairs: list[tuple[int, int]]
+    buckets: list[tuple[Buckets, Buckets]],
+    part_pairs: list[tuple[int, int]],
 ) -> set[SparseEquation]:
     """
     The equations of exact_equations for the monomials in one chunk, with

@@ -115,7 +115,10 @@ def rational_reconstruction(value: int, modulus: int) -> Fraction | None:
 
 
 def _lift(
-    residues: list[IntArray], primes: list[int], num_vars: int, pivots: Pivots
+    residues: list[IntArray],
+    primes: list[int],
+    num_vars: int,
+    pivots: Pivots,
 ) -> Entries | None:
     """
     The nonzero entries of the reduced system over the rationals, as a dict

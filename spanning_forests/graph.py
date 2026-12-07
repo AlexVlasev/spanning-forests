@@ -7,11 +7,13 @@ import itertools
 
 import numpy as np
 
-from spanning_forests.aliases import AdjacencyMatrix, Marked, Pattern
+from spanning_forests.aliases import AdjacencyMatrix, MarkedVertices, LabelPattern
 from spanning_forests.polynomial import MultilinearPolynomial
 
 # Patterns label the parts of a partition with the digits 1 to 9
 MAX_PARTS = 9
+
+type LabelPolyMap = dict[LabelPattern, MultilinearPolynomial]
 
 
 def complete_graph(n: int) -> AdjacencyMatrix:
@@ -19,7 +21,7 @@ def complete_graph(n: int) -> AdjacencyMatrix:
     return [[0 if i == j else 1 for j in range(n)] for i in range(n)]
 
 
-def check_pattern(pattern: Pattern, num_marked: int) -> None:
+def check_pattern(pattern: LabelPattern, num_marked: int) -> None:
     """Raises a ValueError unless pattern is a partition of num_marked vertices in standard form."""
     labels = dict()
     standard = ''.join(labels.setdefault(c, str(len(labels) + 1)) for c in pattern)
@@ -103,7 +105,7 @@ class Graph:
             search(0, 0, 0, list(range(self.num_vertices)))
         return trees
 
-    def pattern(self, forest: int, marked: Marked) -> Pattern:
+    def pattern(self, forest: int, marked: MarkedVertices) -> LabelPattern:
         """
         Labels each marked vertex by the tree of the forest (a bitmask of its
         edges) containing it, numbering the trees in order of first
@@ -123,9 +125,7 @@ class Graph:
         labels = dict()
         return ''.join(str(labels.setdefault(find(v), len(labels) + 1)) for v in marked)
 
-    def forest_polynomials(
-        self, marked: Marked, num_parts: int
-    ) -> dict[Pattern, MultilinearPolynomial]:
+    def forest_polynomials(self, marked: MarkedVertices, num_parts: int) -> LabelPolyMap:
         """
         The spanning forest polynomial of every partition of the marked vertices
         into num_parts parts, keyed by pattern, and cached.
@@ -147,9 +147,8 @@ class Graph:
             if not 0 <= v < self.num_vertices:
                 raise ValueError(f'the graph has no vertex {v}')
 
-    def _compute_forest_polynomials(
-        self, marked: Marked, num_parts: int
-    ) -> dict[Pattern, MultilinearPolynomial]:
+    def _compute_forest_polynomials(self, marked: MarkedVertices, num_parts: int) -> LabelPolyMap:
+        """For 64 edges or fewer, uses Numpy arrays for better performance"""
         if self.num_edges <= 64 and self.trees:
             forests = self._forests_numpy(num_parts)
         else:
@@ -194,7 +193,9 @@ class Graph:
             return []
         return [int(forest) for forest in np.unique(np.concatenate(forests))]
 
-    def forest_polynomial(self, marked: Marked, pattern: Pattern) -> MultilinearPolynomial:
+    def forest_polynomial(
+        self, marked: MarkedVertices, pattern: LabelPattern
+    ) -> MultilinearPolynomial:
         """
         The spanning forest polynomial of a single partition of the marked
         vertices, which is empty if no spanning forest induces it.

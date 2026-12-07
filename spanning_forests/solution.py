@@ -8,7 +8,7 @@ from typing import Any
 
 import sympy as sym
 
-from spanning_forests.aliases import Pattern, Product
+from spanning_forests.aliases import LabelPattern, LabelProduct
 
 
 class Solution:
@@ -26,7 +26,7 @@ class Solution:
 
     def __init__(
         self,
-        lhs: Sequence[Pattern],
+        lhs: Sequence[LabelPattern],
         coefficients: Mapping[Any, Any],
         verified: bool | None = None,
     ) -> None:
@@ -43,7 +43,7 @@ class Solution:
     def dimension(self) -> int:
         return len(self.free_parameters)
 
-    def classify(self) -> dict[str, list[tuple[Product, sym.Expr]]]:
+    def classify(self) -> dict[str, list[tuple[LabelProduct, sym.Expr]]]:
         return classify(self.coefficients)
 
     def report(self) -> str:
@@ -71,11 +71,11 @@ class Solution:
         return '\n'.join(lines)
 
 
-def _format_product(patterns: Iterable[Pattern]) -> str:
+def _format_product(patterns: Iterable[LabelPattern]) -> str:
     return ' * '.join(f'phi_{pattern}' for pattern in patterns)
 
 
-def classify(values: Mapping[Any, Any]) -> dict[str, list[tuple[Product, sym.Expr]]]:
+def classify(values: Mapping[Any, Any]) -> dict[str, list[tuple[LabelProduct, sym.Expr]]]:
     """
     Sorts coefficients into exactly one of:
         forbidden: always 0

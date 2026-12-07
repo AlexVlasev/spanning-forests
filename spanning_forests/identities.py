@@ -13,8 +13,8 @@ from typing import cast
 
 import sympy as sym
 
-from spanning_forests.aliases import Equation, Marked, Pattern
-from spanning_forests.graph import Graph
+from spanning_forests.aliases import Equation, MarkedVertices, LabelPattern
+from spanning_forests.graph import Graph, LabelPolyMap
 from spanning_forests.linear.equations import exact_equations
 from spanning_forests.linear.evaluation import numeric_equations
 from spanning_forests.linear.modular import solve_modular
@@ -36,12 +36,12 @@ class Problem:
 
     def __init__(
         self,
-        P: Pattern,
-        Q: Pattern,
+        P: LabelPattern,
+        Q: LabelPattern,
         phi_P: MultilinearPolynomial,
         phi_Q: MultilinearPolynomial,
-        rhs_P: dict[Pattern, MultilinearPolynomial],
-        rhs_Q: dict[Pattern, MultilinearPolynomial],
+        rhs_P: LabelPolyMap,
+        rhs_Q: LabelPolyMap,
     ) -> None:
         self.P = P
         self.Q = Q
@@ -55,11 +55,11 @@ class Problem:
 class IdentitySolver:
     """Searches for identities between the forest polynomials of a graph with marked vertices."""
 
-    def __init__(self, graph: Graph, marked: Marked) -> None:
+    def __init__(self, graph: Graph, marked: MarkedVertices) -> None:
         self.graph = graph
         self.marked = marked
 
-    def problem(self, P: Pattern, Q: Pattern, balanced: bool = False) -> Problem:
+    def problem(self, P: LabelPattern, Q: LabelPattern, balanced: bool = False) -> Problem:
         """
         The Problem for P and Q, where by default the P_i have one part more
         than P and the Q_j one part fewer than Q. With balanced=True, the
@@ -70,7 +70,7 @@ class IdentitySolver:
             return self._problem(P, Q, (parts_P + parts_Q) // 2, (parts_P + parts_Q + 1) // 2)
         return self._problem(P, Q, parts_P + 1, parts_Q - 1)
 
-    def _problem(self, P: Pattern, Q: Pattern, parts_P: int, parts_Q: int) -> Problem:
+    def _problem(self, P: LabelPattern, Q: LabelPattern, parts_P: int, parts_Q: int) -> Problem:
         phi_P = self.graph.forest_polynomial(self.marked, P)
         phi_Q = self.graph.forest_polynomial(self.marked, Q)
         logger.info(f'Polynomials {P} and {Q} have {len(phi_P)} and {len(phi_Q)} terms')
@@ -85,7 +85,10 @@ class IdentitySolver:
         return Problem(P, Q, phi_P, phi_Q, rhs_P, rhs_Q)
 
     def exact_system(
-        self, problem: Problem, chunk_edges: int = 8, use_numpy: bool = True
+        self,
+        problem: Problem,
+        chunk_edges: int = 8,
+        use_numpy: bool = True,
     ) -> set[Equation]:
         """The exact linear system of a Problem, from equations.exact_equations."""
         logger.info(f'Multiplying {len(problem.pairs) + 1} pairs of polynomials')
@@ -94,7 +97,11 @@ class IdentitySolver:
         return equations
 
     def numeric_system(
-        self, problem: Problem, extra_points: int = 10, seed: int = 0, use_numpy: bool = True
+        self,
+        problem: Problem,
+        extra_points: int = 10,
+        seed: int = 0,
+        use_numpy: bool = True,
     ) -> list[Equation]:
         """
         A linear system of a Problem from random evaluations, from
@@ -127,7 +134,10 @@ class IdentitySolver:
         return True
 
     def solve_system(
-        self, equations: Collection[Equation], num_vars: int, modular: bool = True
+        self,
+        equations: Collection[Equation],
+        num_vars: int,
+        modular: bool = True,
     ) -> tuple[sym.Expr, ...] | None:
         """
         The general solution of a linear system of (row, constant) equations,
@@ -150,8 +160,8 @@ class IdentitySolver:
 
     def solve_problem(
         self,
-        P: Pattern,
-        Q: Pattern,
+        P: LabelPattern,
+        Q: LabelPattern,
         balanced: bool = False,
         verify: bool = False,
         modular: bool = True,
