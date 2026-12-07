@@ -22,7 +22,7 @@ class Polynomial:
     def __repr__(self) -> str:
         return str(self)
 
-    def __monomial(self, power: Power) -> str:
+    def _monomial(self, power: Power) -> str:
         elements = []
         for exponent, variable in zip(power, self.variables):
             if exponent == 0:
@@ -43,7 +43,7 @@ class Polynomial:
         for power, value in items:
             if value == 0:
                 continue
-            monomial = self.__monomial(power)
+            monomial = self._monomial(power)
             coefficient = value
             if value == 1:
                 coefficient = ''

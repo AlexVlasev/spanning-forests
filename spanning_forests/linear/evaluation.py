@@ -46,8 +46,8 @@ def numeric_equations(
     integer points, in the (row, constant) form of equations.exact_equations.
     """
     points = random_points(len(problem.pairs) + extra_points, num_edges, seed)
-
     evaluate = evaluate_all_numpy if use_numpy else evaluate_all
+
     values_lhs = [evaluate(poly, points) for poly in (problem.phi_P, problem.phi_Q)]
     values_P = [evaluate(poly, points) for poly in problem.rhs_P.values()]
     values_Q = [evaluate(poly, points) for poly in problem.rhs_Q.values()]
@@ -57,6 +57,7 @@ def numeric_equations(
         row = tuple(value_P[i] * value_Q[i] for value_P in values_P for value_Q in values_Q)
         constant = values_lhs[0][i] * values_lhs[1][i]
         equations.append((row, constant))
+        
     return equations
 
 

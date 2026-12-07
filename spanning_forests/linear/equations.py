@@ -43,6 +43,7 @@ def exact_equations(
 
     terms_P = [list(poly.terms.items()) for poly in problem.rhs_P.values()]
     terms_Q = [list(poly.terms.items()) for poly in problem.rhs_Q.values()]
+
     factor_pairs = [(list(problem.phi_P.terms.items()), list(problem.phi_Q.terms.items()))]
     factor_pairs.extend(itertools.product(terms_P, terms_Q))
 
@@ -94,15 +95,18 @@ def expansion_equations(
         for poly in factors:
             if id(poly) not in arrays:
                 arrays[id(poly)] = _key_arrays(poly, num_edges, base)
-        if math.prod(int(np.abs(arrays[id(poly)][1]).sum()) for poly in factors) >= 2**63:
+
+        product_factors = [arrays[id(poly)] for poly in factors]
+        coeff_size = math.prod(int(np.abs(factor[1]).sum()) for factor in product_factors)
+        if coeff_size >= 2**63:
             raise ValueError(f'coefficients too large to expand products of {len(factors)} factors')
-        column_keys, column_coeffs = _expand_product(
-            sorted((arrays[id(poly)] for poly in factors), key=lambda factor: len(factor[0])),
-            block_size,
-        )
+        product_factors.sort(key=lambda factor: len(factor[0]))
+
+        column_keys, column_coeffs = _expand_product(product_factors, block_size)
         keys.append(column_keys)
         coeffs.append(column_coeffs)
         columns.append(np.full(len(column_keys), column, dtype=np.int64))
+
     return _equations_from_columns(keys, columns, coeffs, len(terms))
 
 
@@ -161,6 +165,7 @@ def _chunk_equations(
             continue
         sparse_row = tuple((unknown, coefficient // gcd) for unknown, coefficient in entries)
         equations.add((sparse_row, constant // gcd))
+
     return equations
 
 
@@ -195,12 +200,14 @@ def _bucket_arrays(terms: Terms, num_edges: int, mask: int) -> ArrayBuckets:
     part_ids = masks & np.uint64(mask)
     order = np.argsort(part_ids, kind='stable')
     part_ids, keys, coeffs = part_ids[order], keys[order], coeffs[order]
+
     values, starts = np.unique(part_ids, return_index=True)
     ends = [*starts[1:], len(part_ids)]
-    return {
-        int(value): (keys[start:end], coeffs[start:end])
-        for value, start, end in zip(values, starts, ends)
-    }
+    arrays = {}
+    for value, start, end in zip(values, starts, ends):
+        arrays[int(value)] = (keys[start:end], coeffs[start:end])
+
+    return arrays
 
 
 def _monomial_keys(masks: UIntArray, num_edges: int, base: int = 3) -> UIntArray:
@@ -228,12 +235,15 @@ def _chunk_equations_numpy(
             keys_b, coeffs_b = buckets_b[part_b]
             column_keys.append(np.add.outer(keys_a, keys_b).ravel())
             column_coeffs.append(np.multiply.outer(coeffs_a, coeffs_b).ravel())
+
         if not column_keys:
             continue
+
         monomials, sums = _sum_by_key(np.concatenate(column_keys), np.concatenate(column_coeffs))
         keys.append(monomials)
         coeffs.append(sums)
         columns.append(np.full(len(monomials), column, dtype=np.int64))
+
     if not keys:
         return set()
     return _equations_from_columns(keys, columns, coeffs, len(buckets) - 1)
@@ -252,6 +262,7 @@ def _equations_from_columns(
     # Columns were added in order, so a stable sort keeps them sorted within a monomial
     _, inverse = np.unique(np.concatenate(key_arrays), return_inverse=True)
     order = np.argsort(inverse.ravel(), kind='stable')
+
     monomials = inverse.ravel()[order]
     columns = np.concatenate(column_arrays)[order]
     coeffs = np.concatenate(coeff_arrays)[order]
@@ -260,6 +271,7 @@ def _equations_from_columns(
     monomials, columns, coeffs = monomials[nonzero], columns[nonzero], coeffs[nonzero]
     if not len(coeffs):
         return set()
+
     starts = np.flatnonzero(np.concatenate(([True], monomials[1:] != monomials[:-1])))
     lengths = np.diff(np.append(starts, len(coeffs)))
     coeffs = coeffs // np.repeat(np.gcd.reduceat(np.abs(coeffs), starts), lengths)
@@ -275,6 +287,7 @@ def _equations_from_columns(
             else:
                 row[column - 1] = int(coefficient)
         equations.add((tuple(row), constant))
+
     return equations
 
 
@@ -303,6 +316,7 @@ def _unique_runs(
     for start, length in zip(starts, lengths):
         run = (tuple(columns[start : start + length]), tuple(coeffs[start : start + length]))
         runs.setdefault(run, (start, length))
+
     return runs.values()
 
 
@@ -311,6 +325,7 @@ def _sum_by_key(keys: UIntArray, coeffs: IntArray) -> KeyArrays:
     if np.all(coeffs == 1):
         # Only needs a sort rather than an argsort
         return np.unique(keys, return_counts=True)
+
     distinct, inverse = np.unique(keys, return_inverse=True)
     sums = np.zeros(len(distinct), dtype=np.int64)
     np.add.at(sums, inverse.ravel(), coeffs)
@@ -330,4 +345,3 @@ def _multiply_into(
         for mask_b, coeff_b in terms_b:
             key = (mask_a | mask_b, mask_a & mask_b)
             product[key] = product.get(key, 0) + coeff_a * coeff_b
-

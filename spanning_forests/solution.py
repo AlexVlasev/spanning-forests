@@ -60,6 +60,7 @@ class Solution:
         lines.append(f'Fixed    : {len(classes["fixed"])}')
         lines.append(f'Dimension: {len(classes["free"])}')
         lines.append(f'Forbidden: {len(classes["forbidden"])}')
+
         return '\n'.join(lines)
 
     def identity(self) -> str:

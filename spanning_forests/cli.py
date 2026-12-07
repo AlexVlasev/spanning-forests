@@ -108,9 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         'between spanning forest polynomials.',
         epilog='Partitions are patterns with one digit per marked vertex, e.g. 1213.',
     )
-    parser.add_argument(
-        'P', nargs='?', help='partition of the marked vertices in the first factor'
-    )
+    parser.add_argument('P', nargs='?', help='partition of the marked vertices in the first factor')
     parser.add_argument(
         'Q', nargs='?', help='partition of the marked vertices in the second factor'
     )
@@ -174,9 +172,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.relations is not None:
         if args.P is not None or args.marked is None:
             parser.error('--relations needs --marked, and takes no P or Q')
+
         marked = args.marked
         if args.balanced or args.exact_solver:
             parser.error('--balanced and --exact-solver need P and Q')
+
         if args.product is not None:
             if args.show_relations or args.new or args.sweep is not None:
                 parser.error('--product takes no --show-relations, --new or --sweep')
@@ -187,11 +187,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if args.P is None or args.Q is None:
             parser.error('expected P and Q, or --relations')
+
         if args.show_relations or args.new or args.sweep is not None or args.product is not None:
             parser.error('--show-relations, --new, --sweep and --product need --relations')
+
         marked = args.marked if args.marked is not None else list(range(len(args.P)))
         if not len(args.P) == len(args.Q) == len(marked):
             parser.error('P, Q and the marked vertices must have the same length')
+
     if args.sweep is not None:
         if max(marked) >= args.sweep:
             parser.error(f'K{args.sweep} has no vertex {max(marked)}')
@@ -206,9 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.relations is not None:
         try:
             if args.product is not None:
-                solution = Marking(Graph(args.graph), marked).expand_product(
-                    args.product, args.relations, verify=args.verify
-                )
+                marking = Marking(Graph(args.graph), marked)
+                solution = marking.expand_product(args.product, args.relations, verify=args.verify)
                 print_solution(solution)
                 print(f'\nComputation took: {time() - start:.2f} sec')
                 return 0 if solution is not None and solution.verified is not False else 1
@@ -238,4 +240,3 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f'\nComputation took: {time() - start:.2f} sec')
     return 0 if solution is not None and solution.verified is not False else 1
-

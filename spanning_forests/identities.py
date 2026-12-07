@@ -93,7 +93,9 @@ class IdentitySolver:
     ) -> set[Equation]:
         """Construct the exact linear system of equations for a given Problem."""
         logger.info(f'Multiplying {len(problem.pairs) + 1} pairs of polynomials')
-        equations = exact_equations(problem, self.graph.num_edges, chunk_edges, use_numpy)
+        equations = exact_equations(
+            problem, self.graph.num_edges, chunk_edges=chunk_edges, use_numpy=use_numpy
+        )
         logger.info(f'Found {len(equations)} distinct equations')
         return equations
 
@@ -107,7 +109,13 @@ class IdentitySolver:
         """Construct a numeric linear system of equations for a given Problem by
         evaluating the polynomials at random points."""
         logger.info(f'Evaluating polynomials at {len(problem.pairs) + extra_points} random points')
-        return numeric_equations(problem, self.graph.num_edges, extra_points, seed, use_numpy)
+        return numeric_equations(
+            problem,
+            self.graph.num_edges,
+            extra_points=extra_points,
+            seed=seed,
+            use_numpy=use_numpy,
+        )
 
     def verify_solution(self, solution: Solution) -> bool:
         """
@@ -122,13 +130,18 @@ class IdentitySolver:
     def _verify(self, problem: Problem, solution: Solution) -> bool:
         logger.info('Verifying solution symbolically')
         coefficients = [solution.coefficients[pair] for pair in problem.pairs]
+
         for row, constant in self.exact_system(problem):
-            lhs = sum(
-                (entry * coefficient for entry, coefficient in zip(row, coefficients) if entry),
-                sym.Integer(0),
-            )
+            lhs_terms = []
+            for entry, coefficient in zip(row, coefficients):
+                if not entry:
+                    continue
+                lhs_terms.append(entry * coefficient)
+
+            lhs = sum(lhs_terms, sym.Integer(0))
             if sym.expand(lhs - constant) != 0:
                 return False
+
         return True
 
     def solve_system(
@@ -181,4 +194,5 @@ class IdentitySolver:
         if verify:
             # Can only fail if the random points were degenerate
             solution.verified = self._verify(problem, solution)
+
         return solution

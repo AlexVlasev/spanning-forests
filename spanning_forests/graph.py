@@ -54,18 +54,17 @@ class Graph:
                 if matrix[i][j]:
                     self.edges.append((i, j))
                     self.edge_vars.append(f'e({i},{j})')
-        self.num_edges = len(self.edges)
 
-        # Each spanning tree as a bitmask, with bit e set if it contains edge e
+        self.num_edges = len(self.edges)
         self.trees = self._enumerate_trees()
 
-        all_edges = (1 << self.num_edges) - 1
+        edge_mask = (1 << self.num_edges) - 1
         self.tree_poly = MultilinearPolynomial(self.edge_vars, {tree: 1 for tree in self.trees})
-        self.graph_poly = MultilinearPolynomial(
-            self.edge_vars, {all_edges ^ tree: 1 for tree in self.trees}
-        )
 
-        # Forest polynomials by (marked vertices, number of parts)
+        polynomial_terms = {edge_mask ^ tree_mask: 1 for tree_mask in self.trees}
+        self.graph_poly = MultilinearPolynomial(self.edge_vars, polynomial_terms)
+
+        # Cache of forest polynomials by (marked vertices, number of parts)
         self._forest_polynomials = dict()
 
     def _is_connected(self, excluded: set[int]) -> bool:
@@ -83,9 +82,11 @@ class Graph:
         stack = [0]
         while stack:
             for neighbour in neighbours[stack.pop()]:
-                if neighbour not in seen:
-                    seen.add(neighbour)
-                    stack.append(neighbour)
+                if neighbour in seen:
+                    continue
+                seen.add(neighbour)
+                stack.append(neighbour)
+
         return len(seen) == self.num_vertices
 
     def _enumerate_trees(self) -> list[int]:
@@ -106,10 +107,12 @@ class Graph:
             i, j = self.edges[e]
             component_i, component_j = components[i], components[j]
             if component_i != component_j:
-                merged = [
-                    component_i if component == component_j else component
-                    for component in components
-                ]
+                merged = []
+                for component in components:
+                    if component == component_j:
+                        merged.append(component_i)
+                    else:
+                        merged.append(component)
                 search(e + 1, tree | (1 << e), size + 1, merged)
 
             excluded.add(e)
@@ -138,7 +141,11 @@ class Graph:
             parent[find(i)] = find(j)
 
         labels = dict()
-        return ''.join(str(labels.setdefault(find(v), len(labels) + 1)) for v in marked)
+        patterns = []
+        for v in marked:
+            label = labels.setdefault(find(v), len(labels) + 1)
+            patterns.append(str(label))
+        return ''.join(patterns)
 
     def forest_polynomials(self, marked: MarkedVertices, num_parts: int) -> LabelPolyMap:
         """
@@ -152,6 +159,7 @@ class Graph:
         key = (tuple(marked), num_parts)
         if key not in self._forest_polynomials:
             self._forest_polynomials[key] = self._compute_forest_polynomials(marked, num_parts)
+
         # A copy, so that callers cannot change the cached dict
         return dict(self._forest_polynomials[key])
 
@@ -176,10 +184,11 @@ class Graph:
                 continue
             terms.setdefault(pattern, dict())[forest] = 1
 
-        return {
-            pattern: MultilinearPolynomial(self.edge_vars, terms[pattern])
-            for pattern in sorted(terms)
-        }
+        poly_map = dict()
+        for pattern in sorted(terms):
+            poly_map[pattern] = MultilinearPolynomial(self.edge_vars, terms[pattern])
+
+        return poly_map
 
     def _forests(self, num_parts: int) -> set[int]:
         """The distinct bitmasks of every spanning tree minus num_parts - 1 of its edges."""
@@ -196,6 +205,7 @@ class Graph:
         """
         trees = np.array(self.trees, dtype=np.uint64)
         edges = np.arange(self.num_edges, dtype=np.uint64)
+
         contains = (trees[:, None] >> edges) & np.uint64(1)
         positions = np.nonzero(contains)[1].reshape(len(trees), self.num_vertices - 1)
         bits = np.uint64(1) << positions.astype(np.uint64)
@@ -203,9 +213,11 @@ class Graph:
         forests = []
         for removed in itertools.combinations(range(self.num_vertices - 1), num_parts - 1):
             forests.append(trees ^ bits[:, list(removed)].sum(axis=1, dtype=np.uint64))
+
         # With more parts than vertices there are no edges to remove that way
         if not forests:
             return []
+
         return [int(forest) for forest in np.unique(np.concatenate(forests))]
 
     def forest_polynomial(

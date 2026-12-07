@@ -67,12 +67,11 @@ class Marking:
 
         products = []
         for shape in shapes:
-            choices = [
-                itertools.combinations_with_replacement(
-                    self.graph.forest_polynomials(self.marked, parts), times
-                )
-                for parts, times in sorted(Counter(shape).items())
-            ]
+            choices = []
+            for parts, times in sorted(Counter(shape).items()):
+                polynomials = self.graph.forest_polynomials(self.marked, parts)
+                combinations = itertools.combinations_with_replacement(polynomials, times)
+                choices.append(combinations)
             products += [sum(choice, ()) for choice in itertools.product(*choices)]
         return products
 
@@ -98,7 +97,8 @@ class Marking:
         products = self.products(shapes)
         if not products:
             return RelationCounts(0, 0, 0, 0)
-        factors, total = len(products[0]), sum(len(set(pattern)) for pattern in products[0])
+        factors = len(products[0])
+        total = sum(len(set(pattern)) for pattern in products[0])
 
         ambient = self.products(all_shapes(len(self.marked), factors, total))
         index = {product: i for i, product in enumerate(ambient)}
@@ -133,6 +133,7 @@ class Marking:
             for symbol, coefficient in value.as_coefficients_dict().items():
                 if symbol.is_Symbol:
                     relations.setdefault(symbol, dict())[product] = coefficient
+
         ordered = sorted(relations, key=lambda symbol: int(symbol.name.split('_')[1]))
         return [_primitive(relations[symbol]) for symbol in ordered]
 
@@ -172,6 +173,7 @@ class Marking:
         if verify:
             # Can only fail if the random points were degenerate
             solution.verified = self.verify_expansion(solution)
+
         return solution
 
     def verify_expansion(self, solution: Solution) -> bool:
@@ -183,22 +185,22 @@ class Marking:
             self.graph.forest_polynomial(self.marked, p) for p in patterns
         ]
         products = list(solution.coefficients)
-        logger.info(f'Verifying solution by expanding {len(products) + 1} products')
-        equations = expansion_equations(
-            polynomials(solution.lhs),
-            [polynomials(product) for product in products],
-            self.graph.num_edges,
-        )
 
+        logger.info(f'Verifying solution by expanding {len(products) + 1} products')
+        terms = [polynomials(product) for product in products]
+        equations = expansion_equations(polynomials(solution.lhs), terms, self.graph.num_edges)
         coefficients = [_affine_parts(solution.coefficients[product]) for product in products]
+
         for row, constant in equations:
             totals = defaultdict(Fraction, {1: Fraction(-constant)})
             for entry, parts in zip(row, coefficients):
-                if entry:
-                    for symbol, value in parts.items():
-                        totals[symbol] += entry * value
+                if not entry:
+                    continue
+                for symbol, value in parts.items():
+                    totals[symbol] += entry * value
             if any(totals.values()):
                 return False
+
         return True
 
     def _points(self, products: list[LabelProduct]) -> list[Point]:
@@ -210,11 +212,13 @@ class Marking:
             return np.zeros((0, 0), dtype=np.int64)
         reduced, pivots = self._echelon_form(products)
 
-        is_pivot = set(pivots)
-        free = [column for column in range(len(products)) if column not in is_pivot]
+        pivot_set = set(pivots)
+        free = [column for column in range(len(products)) if column not in pivot_set]
+
         kernel = np.zeros((len(free), len(products)), dtype=np.int64)
         kernel[np.arange(len(free)), free] = 1
         kernel[:, list(pivots)] = -reduced[:, free].T % PRIME
+
         return kernel
 
     def _echelon_form(self, products: list[LabelProduct]) -> tuple[IntArray, tuple[int, ...]]:
@@ -231,15 +235,18 @@ class Marking:
         for parts in _part_counts(num_marked):
             if factors == 1:
                 break
+
             lower_products = self.products(all_shapes(num_marked, factors - 1, total - parts))
             kernel = self._kernel(lower_products)
             if len(kernel) == 0:
                 continue
+
             for pattern in self.graph.forest_polynomials(self.marked, parts):
                 multiples = np.zeros((len(kernel), len(index)), dtype=np.int64)
                 columns = [index[_with_factor(product, pattern)] for product in lower_products]
                 multiples[:, columns] = kernel
                 relation_rows.append(multiples)
+
         return np.vstack(relation_rows)
 
     def _exact_equations(
@@ -249,43 +256,46 @@ class Marking:
         The (row, constant) equations, with exact values of the products at each
         point. The constant is the value of the given product, and 0 without one.
         """
+        values = {}
         patterns = _patterns([*products, lhs]) if lhs else _patterns(products)
-        values = {
-            pattern: evaluate_all_numpy(self.graph.forest_polynomial(self.marked, pattern), points)
-            for pattern in patterns
-        }
-        return [
-            (
-                tuple(
-                    math.prod(values[pattern][point] for pattern in product)
-                    for product in products
-                ),
-                math.prod(values[pattern][point] for pattern in lhs) if lhs else 0,
-            )
-            for point in range(len(points))
-        ]
+        for pattern in patterns:
+            polynomials = self.graph.forest_polynomial(self.marked, pattern)
+            poly_values = evaluate_all_numpy(polynomials, points)
+            values[pattern] = poly_values
+
+        equations = []
+        for point in range(len(points)):
+            coefficients = []
+            for product in products:
+                coeff = math.prod(values[pattern][point] for pattern in product)
+                coefficients.append(coeff)
+            constant = math.prod(values[pattern][point] for pattern in lhs) if lhs else 0
+            equations.append((tuple(coefficients), constant))
+
+        return equations
 
     def _product_matrix(self, products: list[LabelProduct], points: list[Point]) -> IntArray:
         """The (points, products) array of the values of the products modulo PRIME."""
+        values = []
         patterns = _patterns(products)
-        index = {pattern: i for i, pattern in enumerate(patterns)}
-        values = np.array(
-            [
-                [
-                    value % PRIME
-                    for value in evaluate_all_numpy(
-                        self.graph.forest_polynomial(self.marked, pattern), points
-                    )
-                ]
-                for pattern in patterns
-            ],
-            dtype=np.int64,
-        )
+        for pattern in patterns:
+            polynomial = self.graph.forest_polynomial(self.marked, pattern)
+            poly_values = evaluate_all_numpy(polynomial, points)
+            modded = [value % PRIME for value in poly_values]
+            values.append(modded)
+        values = np.array(values, dtype=np.int64)
 
-        factors = np.array([[index[pattern] for pattern in product] for product in products])
+        factors = []
+        index = {pattern: i for i, pattern in enumerate(patterns)}
+        for product in products:
+            factor = [index[pattern] for pattern in product]
+            factors.append(factor)
+        factors = np.array(factors)
+
         matrix = values[factors[:, 0]]
         for column in range(1, factors.shape[1]):
             matrix = matrix * values[factors[:, column]] % PRIME
+
         return matrix.T
 
 
@@ -331,12 +341,14 @@ def _affine_parts(coefficient: sym.Expr) -> dict[Any, Fraction]:
 def _primitive(relation: dict[LabelProduct, Any]) -> Relation:
     """A relation rescaled to coprime integer coefficients, with the first positive."""
     denominator = math.lcm(*(coefficient.q for coefficient in relation.values()))
-    integers = {
-        product: int(coefficient * denominator) for product, coefficient in relation.items()
-    }
+    integers = {}
+    for product, coefficient in relation.items():
+        integers[product] = int(coefficient * denominator)
+
     divisor = math.gcd(*integers.values())
     if next(iter(integers.values())) < 0:
         divisor = -divisor
+
     return {product: coefficient // divisor for product, coefficient in integers.items()}
 
 

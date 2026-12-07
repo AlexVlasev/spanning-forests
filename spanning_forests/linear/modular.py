@@ -35,6 +35,7 @@ def solve_modular(equations: Collection[Equation], num_vars: int) -> tuple[sym.E
             best, primes, residues = pivots, [], []
         elif pivots != best:
             continue
+
         primes.append(p)
         residues.append(reduced)
 
@@ -83,9 +84,11 @@ def reduced_row_echelon(matrix: IntArray, p: int) -> tuple[IntArray, Pivots]:
         rank = len(pivots)
         if rank == matrix.shape[0]:
             break
+
         nonzero = np.nonzero(matrix[rank:, column])[0]
         if nonzero.size == 0:
             continue
+
         row = rank + nonzero[0]
         matrix[[rank, row]] = matrix[[row, rank]]
         matrix[rank] = matrix[rank] * pow(int(matrix[rank, column]), -1, p) % p
@@ -94,6 +97,7 @@ def reduced_row_echelon(matrix: IntArray, p: int) -> tuple[IntArray, Pivots]:
         others = others[others != rank]
         matrix[others] = (matrix[others] - matrix[others, column, None] * matrix[rank] % p) % p
         pivots.append(column)
+
     return matrix[: len(pivots)], tuple(pivots)
 
 
@@ -109,6 +113,7 @@ def rational_reconstruction(value: int, modulus: int) -> Fraction | None:
         quotient = r0 // r1
         r0, r1 = r1, r0 - quotient * r1
         t0, t1 = t1, t0 - quotient * t1
+
     if t1 == 0 or abs(t1) > bound or math.gcd(r1, t1) != 1:
         return None
     return Fraction(r1, t1)
@@ -137,6 +142,7 @@ def _lift(
         if fraction is None:
             return None
         entries[columns[index]].append((row, fraction))
+
     return entries
 
 
