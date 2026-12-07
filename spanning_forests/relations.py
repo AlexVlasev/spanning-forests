@@ -147,8 +147,9 @@ class Marking:
 
             product of phi_A = sum of c(B) * (product of phi_B)
 
-        over every product B with the shapes, as a Solution, or None if there is
-        none. With verify=True the family is also confirmed by verify_expansion.
+        over every product B with the given shapes, as a Solution.
+
+        With verify=True the family is also confirmed by verify_expansion.
         """
         lhs = tuple(lhs)
         for pattern in lhs:

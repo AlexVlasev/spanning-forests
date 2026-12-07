@@ -91,7 +91,7 @@ class MultilinearPolynomial:
     __rmul__ = __mul__
 
     def to_polynomial(self) -> Polynomial:
-        """The same polynomial as a Polynomial, with exponent tuples."""
+        """Convert from bitmasks to Polynomial with explicit exponent tuples."""
         coefficients = dict()
         for mask, coefficient in self.terms.items():
             power = tuple((mask >> e) & 1 for e in range(len(self.variables)))

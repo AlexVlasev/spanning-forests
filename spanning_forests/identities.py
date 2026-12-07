@@ -26,12 +26,13 @@ logger = logging.getLogger(__name__)
 
 class Problem:
     """
-    The polynomials of a search for identities
+    Helper class that stores details for a given problem: the label patterns P and Q,
+    as well as the polynomials phi_P, phi_Q (LHS) and phi_P_i, phi_Q_j (RHS) of
 
-        phi_P * phi_Q = sum of c(P_i, Q_j) * phi_P_i * phi_Q_j
+        phi_P * phi_Q = sum of c(P_i, Q_j) * phi_P_i * phi_Q_j.
 
-    with the spanning forest polynomials of the P_i and Q_j in rhs_P and
-    rhs_Q, keyed by pattern. The unknowns c are ordered as in pairs.
+    the polynomials for P_i and Q_i are keyed by pattern and the unknowns c(P_i, Q_i)
+    are referenced by (phi_P_i, phi_Q_j) pairs.
     """
 
     def __init__(
@@ -61,9 +62,9 @@ class IdentitySolver:
 
     def problem(self, P: LabelPattern, Q: LabelPattern, balanced: bool = False) -> Problem:
         """
-        The Problem for P and Q, where by default the P_i have one part more
-        than P and the Q_j one part fewer than Q. With balanced=True, the
-        numbers of parts are balanced instead, with the P_i having the fewer.
+        Construct the Problem for patterns P and Q. By default, the P_i and Q_i terms have
+        one more and one less part than P and Q, respectively. When balanced=True,
+        the numbers of parts are balanced instead, with the P_i terms having fewer.
         """
         parts_P, parts_Q = len(set(P)), len(set(Q))
         if balanced:
@@ -90,7 +91,7 @@ class IdentitySolver:
         chunk_edges: int = 8,
         use_numpy: bool = True,
     ) -> set[Equation]:
-        """The exact linear system of a Problem, from equations.exact_equations."""
+        """Construct the exact linear system of equations for a given Problem."""
         logger.info(f'Multiplying {len(problem.pairs) + 1} pairs of polynomials')
         equations = exact_equations(problem, self.graph.num_edges, chunk_edges, use_numpy)
         logger.info(f'Found {len(equations)} distinct equations')
@@ -103,19 +104,16 @@ class IdentitySolver:
         seed: int = 0,
         use_numpy: bool = True,
     ) -> list[Equation]:
-        """
-        A linear system of a Problem from random evaluations, from
-        evaluation.numeric_equations.
-        """
+        """Construct a numeric linear system of equations for a given Problem by
+        evaluating the polynomials at random points."""
         logger.info(f'Evaluating polynomials at {len(problem.pairs) + extra_points} random points')
         return numeric_equations(problem, self.graph.num_edges, extra_points, seed, use_numpy)
 
     def verify_solution(self, solution: Solution) -> bool:
         """
-        Confirms symbolically that every member of a family from solve_problem
-        is an identity on the graph. See docs/verification.md.
+        Use symbolic computation to confirm that every member of a family
+        from a solution is an identity on the graph. See docs/verification.md.
         """
-        # The numbers of parts of the P_i and Q_j, from any pair of patterns
         first_P, first_Q = next(iter(solution.coefficients))
         P, Q = solution.lhs
         problem = self._problem(P, Q, len(set(first_P)), len(set(first_Q)))
@@ -140,22 +138,22 @@ class IdentitySolver:
         modular: bool = True,
     ) -> tuple[sym.Expr, ...] | None:
         """
-        The general solution of a linear system of (row, constant) equations,
-        as a tuple of sympy expressions in free parameters x_0, x_1, ..., or
-        None if there is no solution. Solved modulo primes, or with modular=False
-        over the rationals by sympy.linsolve, which is much slower.
+        Solve the linear system of equations symbolically. The general solution
+        is a tuple of sympy expressions in free parameters x_0, x_1, ..., or None
+        if there is no solution. It uses a quicker solver modulo primes by default,
+        or falls back to a linear solver over the rationals, which is much slower.
         """
         logger.info('Solving linear system')
         if modular:
             return solve_modular(equations, num_vars)
 
         unknowns = sym.symbols(f'x_:{num_vars}')
-        # Sort to keep the parametrization of the solution reproducible
-        equations = sorted(equations)
+        equations = sorted(equations)  # For consistent parametrization
+
         A = sym.Matrix([row for row, _ in equations])
         b = sym.Matrix([constant for _, constant in equations])
         solutions = sym.linsolve((A, b), unknowns)
-        # linsolve returns either EmptySet or a FiniteSet with one parametric solution
+
         return cast(tuple[sym.Expr, ...], solutions.args[0].args) if solutions.args else None
 
     def solve_problem(
@@ -167,11 +165,9 @@ class IdentitySolver:
         modular: bool = True,
     ) -> Solution | None:
         """
-        Finds the family of identities phi_P * phi_Q = sum of c * phi_P_i * phi_Q_j
-        from random evaluations, as a Solution, or None if there is none.
-        With verify=True the family is also confirmed symbolically, which is
-        much slower, and the result stored in Solution.verified. See
-        solve_system for modular.
+        Use random evaluations to find the family of identities for phi_P * phi_Q
+        as a sum over phi_P_i * phi_Q_j terms. With verify=True, the family is
+        also confirmed symbolically, which is much slower.
         """
         problem = self.problem(P, Q, balanced)
         logger.info(f'Solving for {len(problem.pairs)} unknowns')

@@ -41,8 +41,6 @@ def exact_equations(
     chunk_mask = (1 << min(chunk_edges, num_edges)) - 1
     use_numpy = use_numpy and num_edges <= MAX_NUMPY_EDGES
 
-    # Factor 0 is the left hand side, and factor k + 1 multiplies unknown number k,
-    # with the terms of each polynomial as (bitmask of edges, coefficient) pairs
     terms_P = [list(poly.terms.items()) for poly in problem.rhs_P.values()]
     terms_Q = [list(poly.terms.items()) for poly in problem.rhs_Q.values()]
     factor_pairs = [(list(problem.phi_P.terms.items()), list(problem.phi_Q.terms.items()))]

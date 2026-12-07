@@ -33,6 +33,17 @@ def check_pattern(pattern: LabelPattern, num_marked: int) -> None:
 
 
 class Graph:
+    """
+    The Graph class helps manage spanning forests and their associated polynomials.
+
+    During initialization, the class enumerates all spanning trees and constructs
+    the tree and graph polynomials. Those are then used to build the spanning forest
+    polynomials used by the rest of the package.
+
+    The class relies heavily on bitwise operations and Numpy to speed up constructions
+    and computations. It supports vertex marking and label patterns.
+    """
+
     def __init__(self, matrix: AdjacencyMatrix) -> None:
         self.num_vertices = len(matrix)
 
@@ -58,7 +69,10 @@ class Graph:
         self._forest_polynomials = dict()
 
     def _is_connected(self, excluded: set[int]) -> bool:
-        """Whether the edges not in excluded connect every vertex."""
+        """
+        Given an index set of excluded edges, perform path finding
+        to check if the graph remains connected.
+        """
         neighbours = [[] for _ in range(self.num_vertices)]
         for e, (i, j) in enumerate(self.edges):
             if e not in excluded:
@@ -76,8 +90,10 @@ class Graph:
 
     def _enumerate_trees(self) -> list[int]:
         """
-        Lists every spanning tree as a bitmask of its edges, by a search in which
-        every branch ends in a spanning tree.
+        Lists every spanning tree as a bitmask of its edges. This is done by
+        a recursive search starting at the first edge where every vertex is
+        a component, and merging components once they are connected by that edge,
+        before moving on to the next edge in the graph.
         """
         trees = []
         excluded = set()
@@ -107,9 +123,8 @@ class Graph:
 
     def pattern(self, forest: int, marked: MarkedVertices) -> LabelPattern:
         """
-        Labels each marked vertex by the tree of the forest (a bitmask of its
-        edges) containing it, numbering the trees in order of first
-        appearance, e.g. '1213'.
+        Labels each marked vertex by the tree index of the forest that contains it,
+        numbering the trees in order of first appearance, e.g. '1213'.
         """
         parent = list(range(self.num_vertices))
 
@@ -140,7 +155,7 @@ class Graph:
         # A copy, so that callers cannot change the cached dict
         return dict(self._forest_polynomials[key])
 
-    def _check_marked(self, marked: Marked) -> None:
+    def _check_marked(self, marked: MarkedVertices) -> None:
         if len(set(marked)) != len(marked):
             raise ValueError(f'marked vertices must be distinct, got {list(marked)}')
         for v in marked:
@@ -177,7 +192,7 @@ class Graph:
     def _forests_numpy(self, num_parts: int) -> list[int]:
         """
         The distinct bitmasks of every spanning tree minus num_parts - 1 of its
-        edges, computed for all trees at once. Needs at most 64 edges.
+        edges, computed for all trees at once, for graphs with at most 64 edges.
         """
         trees = np.array(self.trees, dtype=np.uint64)
         edges = np.arange(self.num_edges, dtype=np.uint64)
@@ -197,8 +212,8 @@ class Graph:
         self, marked: MarkedVertices, pattern: LabelPattern
     ) -> MultilinearPolynomial:
         """
-        The spanning forest polynomial of a single partition of the marked
-        vertices, which is empty if no spanning forest induces it.
+        Get the spanning forest polynomial of a single partition of
+        the marked vertices. It's empty if no spanning forest induces it.
         """
         check_pattern(pattern, len(marked))
         self._check_marked(marked)
