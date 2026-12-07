@@ -2,6 +2,7 @@
 
 __pycache__/
 htmlcov/
+private/
 
 # Files
 

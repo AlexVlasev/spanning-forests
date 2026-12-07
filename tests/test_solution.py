@@ -20,7 +20,7 @@ def test_report():
     assert 'Depd: 122 x 121 = 1 - x_0' in report
     assert 'Fixd: 112 x 121 = 2' in report
     assert 'Free: 121 x 122 = x_0' in report
-    assert 'Num vars : 4' in report
+    assert 'Variables: 4' in report
     assert 'Dimension: 1' in report
     assert 'Forbidden: 1' in report
 

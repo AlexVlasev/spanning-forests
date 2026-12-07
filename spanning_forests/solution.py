@@ -54,12 +54,11 @@ class Solution:
             for product, value in classes[kind]:
                 lines.append(f'{title}: {" x ".join(product)} = {value}')
 
-        lines.append('\n====================================\n')
-        lines.append(f'Num vars : {len(self.coefficients)}')
+        lines.append(f'\nVariables: {len(self.coefficients)}')
         lines.append(f'Dependent: {len(classes["dependent"])}')
         lines.append(f'Fixed    : {len(classes["fixed"])}')
-        lines.append(f'Dimension: {len(classes["free"])}')
         lines.append(f'Forbidden: {len(classes["forbidden"])}')
+        lines.append(f'Dimension: {len(classes["free"])}')
 
         return '\n'.join(lines)
 
