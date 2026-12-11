@@ -26,7 +26,9 @@ The script built the graph polynomial with a cofactor determinant of the edge La
 
 ## Results
 
-- **Three marked vertices.** $\Psi \Phi^{\{1\},\{2\},\{3\}} = \Phi^{\{1\},\{2,3\}} \Phi^{\{1,2\},\{3\}} + \Phi^{\{1\},\{2,3\}} \Phi^{\{1,3\},\{2\}} + \Phi^{\{1,2\},\{3\}} \Phi^{\{1,3\},\{2\}}$, as one member of a 3-dimensional family.
+- **Three marked vertices.** One member of a 3-dimensional family:
+
+$$\Psi \Phi^{\lbrace1\rbrace,\lbrace2\rbrace,\lbrace3\rbrace} = \Phi^{\lbrace1\rbrace,\lbrace2,3\rbrace} \Phi^{\lbrace1,2\rbrace,\lbrace3\rbrace} + \Phi^{\lbrace1\rbrace,\lbrace2,3\rbrace} \Phi^{\lbrace1,3\rbrace,\lbrace2\rbrace} + \Phi^{\lbrace1,2\rbrace,\lbrace3\rbrace} \Phi^{\lbrace1,3\rbrace,\lbrace2\rbrace}$$
 - **Four marked vertices** ($P$ = `1111`, $Q$ = `1234`, balanced): 42 unknowns and an 8-dimensional affine family (8 free, 16 dependent, 18 forbidden) on $K_5$ through $K_8$ and the prism, matching the paper. Verified symbolically on $K_8$.
 - **Other four-vertex shapes** (`1122`, `1112` and `1212` against `1234`) report no solution on $K_5$. This was not checked against earlier work.
 
