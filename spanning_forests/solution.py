@@ -7,6 +7,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import sympy as sym
+from sympy.core.symbol import Symbol
+from sympy.core.numbers import Integer
 
 from spanning_forests.aliases import LabelPattern, LabelProduct
 
@@ -66,8 +68,21 @@ class Solution:
         """The identity, listing the nonzero terms of the right hand side."""
         lines = [f'{_format_product(self.lhs)} =']
         for product, coefficient in self.coefficients.items():
-            if coefficient != 0:
-                lines.append(f'    + ({coefficient}) * {_format_product(product)}')
+            if coefficient == 0:
+                continue
+
+            if isinstance(coefficient, Symbol):
+                coeff_string = f' * {coefficient}'
+            elif isinstance(coefficient, Integer):
+                if int(coefficient) == 1:
+                    coeff_string = ''
+                else:
+                    coeff_string = f' * {coefficient}'
+            else:
+                coeff_string = f' * ({coefficient})'
+
+            lines.append(f'    + {_format_product(product)}{coeff_string}')
+
         return '\n'.join(lines)
 
 

@@ -31,7 +31,7 @@ def test_main_prints_identity(capsys):
     assert 'Dimension: 3' in out
     assert 'Verified symbolically' in out
     assert 'phi_111 * phi_123 =' in out
-    assert '* phi_122 * phi_121' in out
+    assert 'phi_122 * phi_121' in out
 
 
 def test_main_with_custom_graph_and_marked_vertices(capsys):
@@ -108,7 +108,7 @@ def test_main_expands_a_product(capsys):
     out = capsys.readouterr().out
     assert 'Dimension: 0' in out
     assert 'phi_1111 * phi_1234 * phi_1234 =' in out
-    assert '+ (1) * phi_1123 * phi_1213 * phi_1231' in out
+    assert '+ phi_1123 * phi_1213 * phi_1231' in out
     assert 'Fixd: 1123 x 1213 x 1231 = 1' in out
 
 
